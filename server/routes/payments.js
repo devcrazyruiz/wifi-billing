@@ -2,10 +2,10 @@ import { Router } from "express";
 import Package from "../models/Package.js";
 import Transaction from "../models/Transaction.js";
 import { formatPhone, stkPush } from "../services/mpesa.js";
+import { activateSession } from "../services/sessions.js";
 
 const router = Router();
 
-// 1. Portal calls this when the user taps "Pay"
 router.post("/initiate", async (req, res) => {
   const { phone, packageId, macAddress } = req.body;
 
@@ -43,7 +43,6 @@ router.post("/initiate", async (req, res) => {
   }
 });
 
-// 2. Safaricom calls this with the result
 router.post("/callback", async (req, res) => {
   res.json({ ResultCode: 0, ResultDesc: "Accepted" });
 
@@ -63,19 +62,19 @@ router.post("/callback", async (req, res) => {
       const get = (name) => items.find((i) => i.Name === name)?.Value;
       tx.status = "success";
       tx.mpesaReceipt = get("MpesaReceiptNumber") || "";
-      // Session activation is added in the next step
+      await tx.save();
+      await activateSession(tx);
     } else {
       tx.status = "failed";
+      await tx.save();
     }
 
-    await tx.save();
     console.log(`Transaction ${tx._id} -> ${tx.status}`);
   } catch (err) {
     console.error("Callback error:", err.message);
   }
 });
 
-// 3. Portal polls this while waiting for the payment
 router.get("/status/:id", async (req, res) => {
   const tx = await Transaction.findById(req.params.id).select(
     "status resultDesc mpesaReceipt"

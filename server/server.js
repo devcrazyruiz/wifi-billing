@@ -6,6 +6,8 @@ import mongoose from "mongoose";
 import { connectDB } from "./config/db.js";
 import packageRoutes from "./routes/packages.js";
 import paymentRoutes from "./routes/payments.js";
+import sessionRoutes from "./routes/sessions.js";
+import { expireSessions } from "./services/sessions.js";
 
 const app = express();
 
@@ -23,6 +25,7 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/packages", packageRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/sessions", sessionRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: "Route not found" });
@@ -43,3 +46,8 @@ const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 connectDB();
+
+// Every 30s, cut off devices whose time has run out
+setInterval(() => {
+  if (mongoose.connection.readyState === 1) expireSessions();
+}, 30000);
