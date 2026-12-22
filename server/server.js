@@ -7,6 +7,7 @@ import { connectDB } from "./config/db.js";
 import packageRoutes from "./routes/packages.js";
 import paymentRoutes from "./routes/payments.js";
 import sessionRoutes from "./routes/sessions.js";
+import devRoutes from "./routes/dev.js";
 import { expireSessions } from "./services/sessions.js";
 
 const app = express();
@@ -26,6 +27,11 @@ app.get("/api/health", (req, res) => {
 app.use("/api/packages", packageRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/sessions", sessionRoutes);
+
+// Development only: fake a successful payment
+if (process.env.DARAJA_ENV !== "production") {
+  app.use("/api/dev", devRoutes);
+}
 
 app.use((req, res) => {
   res.status(404).json({ message: "Route not found" });
