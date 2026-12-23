@@ -1,10 +1,15 @@
 import { Router } from "express";
 import Package from "../models/Package.js";
+import { requireAdmin } from "../middleware/auth.js";
 
 const router = Router();
 
-// Public: active packages for the captive portal
-router.get("/", async (req, res) => {
+// Public: active packages for the captive portal.
+// Admin dashboard asks for all of them with ?all=true (needs login).
+router.get("/", async (req, res, next) => {
+  if (req.query.all === "true") return requireAdmin(req, res, next);
+  next();
+}, async (req, res) => {
   const filter = req.query.all === "true" ? {} : { isActive: true };
   const packages = await Package.find(filter).sort({ price: 1 });
   res.json(packages);
@@ -16,13 +21,12 @@ router.get("/:id", async (req, res) => {
   res.json(pkg);
 });
 
-// Admin routes (JWT protection comes with the admin step)
-router.post("/", async (req, res) => {
+router.post("/", requireAdmin, async (req, res) => {
   const pkg = await Package.create(req.body);
   res.status(201).json(pkg);
 });
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", requireAdmin, async (req, res) => {
   const pkg = await Package.findByIdAndUpdate(req.params.id, req.body, {
     new: true,
     runValidators: true,
@@ -31,7 +35,7 @@ router.put("/:id", async (req, res) => {
   res.json(pkg);
 });
 
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requireAdmin, async (req, res) => {
   const pkg = await Package.findByIdAndDelete(req.params.id);
   if (!pkg) return res.status(404).json({ message: "Package not found" });
   res.json({ message: "Package deleted" });
